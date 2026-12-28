@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>恐龍探險隊故事平台</title>
+<meta name="description" content="恐龍探險隊睡前故事，共50集，每集約3分鐘，點開就能直接播放。">
+<meta property="og:title" content="恐龍探險隊故事平台">
+<meta property="og:description" content="共50集睡前故事，每集約3分鐘，含恐龍音效。">
+<meta property="og:image" content="cover.jpg">
+<link rel="icon" href="cover-square.jpg">
+<style>
+:root{
+  --bg:#0d1b2e; --bg2:#12263f; --card:#17304f; --card2:#1d3a5c;
+  --text:#f4f7fb; --muted:#a9bdd3; --accent:#ffb703; --accent2:#2ec4b6;
+  --border:rgba(255,255,255,.12); --radius:16px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  background:linear-gradient(180deg,var(--bg) 0%,var(--bg2) 320px,var(--bg) 100%);
+  color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;
+  line-height:1.5; padding-bottom:190px;
+}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+header{padding:22px 0 8px;text-align:center}
+header img.cover{width:150px;height:150px;object-fit:cover;border-radius:22px;box-shadow:0 10px 30px rgba(0,0,0,.45);border:2px solid var(--border)}
+h1{font-size:28px;margin:14px 0 4px;letter-spacing:.02em}
+.sub{color:var(--muted);margin:0;font-size:15px}
+.hint{color:var(--muted);font-size:13px;margin:10px auto 0;max-width:520px}
+.controls{position:sticky;top:0;z-index:5;background:rgba(13,27,46,.92);backdrop-filter:blur(8px);padding:12px 0 10px;margin-top:16px}
+.search{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:16px;outline:none}
+.search::placeholder{color:var(--muted)}
+.search:focus{border-color:var(--accent2)}
+.filters{display:flex;gap:8px;overflow-x:auto;padding:10px 2px 2px;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.filters button{
+  flex:0 0 auto;padding:8px 14px;border-radius:999px;border:1px solid var(--border);
+  background:var(--card);color:var(--text);font-size:14px;cursor:pointer;
+}
+.filters button.active{background:var(--accent);color:#231a00;border-color:var(--accent);font-weight:700}
+.count{color:var(--muted);font-size:13px;margin:8px 2px 0}
+.list{display:flex;flex-direction:column;gap:10px;padding:14px 0 8px}
+.ep{
+  display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;
+  background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+  padding:14px;color:var(--text);cursor:pointer;font:inherit;
+}
+.ep:active{background:var(--card2)}
+.ep.playing{border-color:var(--accent);background:var(--card2)}
+.ep .num{
+  flex:0 0 auto;width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;
+  background:rgba(46,196,182,.16);color:var(--accent2);font-weight:800;font-size:16px;
+}
+.ep.playing .num{background:var(--accent);color:#231a00}
+.ep .meta{flex:1;min-width:0}
+.ep .title{font-weight:700;font-size:16px;margin:0}
+.ep .summary{color:var(--muted);font-size:13.5px;margin:3px 0 0}
+.ep .sfx{color:var(--muted);font-size:12px;margin:5px 0 0;opacity:.85}
+.ep .dur{flex:0 0 auto;color:var(--muted);font-size:13px;padding-top:3px}
+.ep .badge{display:none;color:#231a00;background:var(--accent);border-radius:999px;font-size:11px;font-weight:700;padding:2px 8px;margin-left:8px;vertical-align:2px}
+.ep.playing .badge{display:inline-block}
+.empty{color:var(--muted);text-align:center;padding:36px 0}
+footer{color:var(--muted);font-size:12.5px;text-align:center;padding:18px 0 8px}
+
+/* player bar */
+.player{
+  position:fixed;left:0;right:0;bottom:0;z-index:10;
+  background:rgba(10,22,38,.97);border-top:1px solid var(--border);
+  padding:12px 16px calc(12px + env(safe-area-inset-bottom));
+  box-shadow:0 -8px 28px rgba(0,0,0,.4);
+}
+.player-inner{max-width:760px;margin:0 auto}
+.now{font-weight:700;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.now-sub{color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seekrow{display:flex;align-items:center;gap:10px;margin-top:8px}
+.time{font-size:12.5px;color:var(--muted);min-width:38px;text-align:center;font-variant-numeric:tabular-nums}
+input[type=range]{flex:1;accent-color:var(--accent);height:28px;margin:0}
+.btnrow{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:4px}
+.btnrow button{
+  border:1px solid var(--border);background:var(--card);color:var(--text);
+  border-radius:999px;cursor:pointer;font:inherit;
+}
+.btn-nav{width:48px;height:48px;font-size:19px}
+.btn-play{width:64px;height:64px;font-size:26px;background:var(--accent)!important;color:#231a00!important;border-color:var(--accent)!important;font-weight:800}
+.btn-small{padding:9px 13px;font-size:13.5px;border-radius:999px}
+.btn-small.active{background:var(--accent2);color:#04231f;border-color:var(--accent2);font-weight:700}
+a.btn-small{text-decoration:none;color:var(--text);border:1px solid var(--border);background:var(--card);display:inline-block}
+.spacer{flex:1}
+@media (max-width:420px){
+  h1{font-size:24px}
+  .btnrow{gap:9px}
+  .btn-nav{width:44px;height:44px}
+  .btn-play{width:58px;height:58px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img class="cover" src="cover-square.jpg" alt="恐龍探險隊封面">
+    <h1>恐龍探險隊故事平台</h1>
+    <p class="sub">共 50 集睡前故事 · 每集約 3 分鐘 · 含恐龍音效</p>
+    <p class="hint">點任一集就能播放。關閉手機螢幕後會繼續播，也能從鎖定畫面控制播放／暫停與上一集／下一集。</p>
+  </header>
+
+  <div class="controls">
+    <input class="search" id="search" type="search" placeholder="搜尋故事，例如：湯圓、腕龍、生日" aria-label="搜尋故事">
+    <div class="filters" id="filters" role="tablist" aria-label="集數分段"></div>
+    <p class="count" id="count"></p>
+  </div>
+
+  <main class="list" id="list"></main>
+  <p class="empty" id="empty" hidden>找不到符合的故事，換個關鍵字試試看。</p>
+
+  <footer>弟弟主線 · 哥哥壓軸 · 探險成功，晚安 🌙</footer>
+</div>
+
+<div class="player" aria-label="播放器">
+  <div class="player-inner">
+    <div class="now" id="nowTitle">選一集開始聽故事</div>
+    <div class="now-sub" id="nowSub">共 50 集，每集約 3 分鐘</div>
+    <div class="seekrow">
+      <span class="time" id="curTime">0:00</span>
+      <input type="range" id="seek" min="0" max="1000" value="0" step="1" aria-label="播放進度">
+      <span class="time" id="durTime">0:00</span>
+    </div>
+    <div class="btnrow">
+      <button class="btn-small" id="speedBtn" type="button" aria-label="播放速度">1x</button>
+      <button class="btn-nav" id="prevBtn" type="button" aria-label="上一集">⏮</button>
+      <button class="btn-play" id="playBtn" type="button" aria-label="播放或暫停">▶</button>
+      <button class="btn-nav" id="nextBtn" type="button" aria-label="下一集">⏭</button>
+      <a class="btn-small" id="downloadBtn" href="#" download aria-label="下載目前集數 MP3">下載</a>
+    </div>
+  </div>
+</div>
+
+<audio id="audio" preload="auto" playsinline></audio>
+
+<script>
+"use strict";
+var EPISODES = [{"episode":1,"title":"弟弟的恐龍朋友們","file":"ep01.mp3","duration_seconds":181.1,"summary":"弟弟餵三角龍、騎腕龍看風景，哥哥騎迅猛龍壓軸接他回家。","sfx":["三角龍哼聲","腕龍鳴聲","恐龍腳步聲","迅猛龍叫聲"]},{"episode":2,"title":"失落的恐龍蛋","file":"ep02.mp3","duration_seconds":188.7,"summary":"弟弟找到恐龍蛋，和恐龍朋友們一起送蛋回家迎接小恐龍孵化。","sfx":["小恐龍啾啾聲","三角龍哼聲","腕龍鳴聲","恐龍腳步聲"]},{"episode":3,"title":"聖誕樹上的小星星","file":"ep03.mp3","duration_seconds":184.9,"summary":"聖誕特別篇，弟弟找到睡著的小星星，哥哥壓軸把星星送回樹頂。","sfx":["三角龍哼聲","迅猛龍叫聲","腕龍鳴聲"]},{"episode":4,"title":"雨天的彩虹橋","file":"ep04.mp3","duration_seconds":188.2,"summary":"下雨天弟弟和恐龍朋友們一起搭起通往彩虹的橋。","sfx":["三角龍哼聲","腕龍鳴聲","恐龍腳步聲","迅猛龍叫聲"]},{"episode":5,"title":"霸王龍的生日派對","file":"ep05.mp3","duration_seconds":187.3,"summary":"弟弟為霸王龍準備驚喜生日派對，哥哥壓軸送上大蛋糕。","sfx":["霸王龍溫和吼聲","三角龍哼聲","迅猛龍叫聲","腕龍鳴聲"]},{"episode":6,"title":"海邊的貝殼音樂會","file":"ep06.mp3","duration_seconds":192.4,"summary":"弟弟在海邊收集貝殼，和恐龍朋友們開一場音樂會。","sfx":["三角龍哼聲","恐龍腳步聲","腕龍鳴聲"]},{"episode":7,"title":"迷路的小三角龍","file":"ep07.mp3","duration_seconds":173.8,"summary":"弟弟陪迷路的小三角龍找媽媽，哥哥壓軸帶路回家。","sfx":["三角龍哼聲","腕龍鳴聲","霸王龍溫和吼聲","恐龍腳步聲"]},{"episode":8,"title":"腕龍的星空瞭望台","file":"ep08.mp3","duration_seconds":180.4,"summary":"弟弟爬上腕龍的背，在高處看星星許願。","sfx":["腕龍鳴聲","三角龍哼聲","恐龍腳步聲"]},{"episode":9,"title":"迅猛龍賽跑日","file":"ep09.mp3","duration_seconds":173.8,"summary":"迅猛龍賽跑比賽，弟弟當裁判，哥哥壓軸衝線。","sfx":["迅猛龍叫聲","三角龍哼聲","恐龍腳步聲"]},{"episode":10,"title":"森林裡的螢火蟲燈","file":"ep10.mp3","duration_seconds":187.0,"summary":"弟弟跟著螢火蟲燈，幫恐龍朋友們照亮回家的路。","sfx":["三角龍哼聲","恐龍腳步聲"]},{"episode":11,"title":"恐龍溫泉","file":"ep11.mp3","duration_seconds":177.1,"summary":"弟弟和恐龍朋友們一起泡溫泉放鬆，哥哥壓軸帶來熱毛巾。","sfx":["三角龍哼聲","腕龍鳴聲","恐龍腳步聲","迅猛龍叫聲"]},{"episode":12,"title":"雪地滑梯","file":"ep12.mp3","duration_seconds":187.3,"summary":"弟弟和恐龍朋友們在雪地做滑梯，玩得開心又安全。","sfx":["三角龍哼聲","腕龍鳴聲","霸王龍溫和吼聲","恐龍腳步聲","迅猛龍叫聲"]},{"episode":13,"title":"月亮掉進湖裡","file":"ep13.mp3","duration_seconds":182.0,"summary":"弟弟以為月亮掉進湖裡，和恐龍朋友們一起撈月亮。","sfx":["三角龍哼聲","腕龍鳴聲","霸王龍溫和吼聲","恐龍腳步聲","迅猛龍叫聲"]},{"episode":14,"title":"會唱歌的石頭","file":"ep14.mp3","duration_seconds":183.9,"summary":"森林裡的石頭會唱歌，弟弟和恐龍朋友們一起合唱。","sfx":["三角龍哼聲","腕龍鳴聲","恐龍腳步聲","迅猛龍叫聲"]},{"episode":15,"title":"恐龍圖書館","file":"ep15.mp3","duration_seconds":184.2,"summary":"弟弟在恐龍圖書館聽故事，哥哥壓軸讀最精彩的一頁。","sfx":["三角龍哼聲","腕龍鳴聲","霸王龍溫和吼聲","恐龍腳步聲","迅猛龍叫聲"]},{"episode":16,"title":"風箏飛上天","file":"ep16.mp3","duration_seconds":193.9,"summary":"弟弟的風箏飛上天，腕龍和哥哥幫忙把風箏找回來。","sfx":["三角龍哼聲","腕龍鳴聲","霸王龍溫和吼聲","迅猛龍叫聲"]},{"episode":17,"title":"彩虹瀑布","file":"ep17.mp3","duration_seconds":178.6,"summary":"弟弟和恐龍朋友們尋找彩虹瀑布，看見七彩水花。","sfx":["三角龍哼聲","迅猛龍叫聲"]},{"episode":18,"title":"恐龍運動會","file":"ep18.mp3","duration_seconds":185.4,"summary":"恐龍運動會開幕，弟弟加油，哥哥和迅猛龍壓軸比賽。","sfx":["迅猛龍叫聲","霸王龍溫和吼聲","腕龍鳴聲"]},{"episode":19,"title":"夜市大冒險","file":"ep19.mp3","duration_seconds":181.7,"summary":"弟弟和恐龍朋友們逛夜市，品嚐小吃玩遊戲。","sfx":["三角龍哼聲","迅猛龍叫聲","霸王龍溫和吼聲"]},{"episode":20,"title":"新年煙火","file":"ep20.mp3","duration_seconds":178.6,"summary":"新年夜弟弟和恐龍朋友們一起看煙火許願。","sfx":["三角龍哼聲","腕龍鳴聲","迅猛龍叫聲","霸王龍溫和吼聲"]},{"episode":21,"title":"春天的花田野餐","file":"ep21.mp3","duration_seconds":179.1,"summary":"弟弟和恐龍朋友們在春天的花田野餐，分享好吃的食物。","sfx":["恐龍腳步聲","三角龍哼聲","腕龍鳴聲","迅猛龍叫聲"]},{"episode":22,"title":"霸王龍學刷牙","file":"ep22.mp3","duration_seconds":188.5,"summary":"弟弟教霸王龍刷牙，哥哥壓軸帶來大牙刷。","sfx":["霸王龍溫和吼聲","三角龍哼聲","腕龍鳴聲","迅猛龍叫聲"]},{"episode":23,"title":"雲朵棉花糖店","file":"ep23.mp3","duration_seconds":183.9,"summary":"弟弟來到雲朵棉花糖店，和恐龍朋友們品嚐甜甜的雲。","sfx":["小恐龍啾啾聲","腕龍鳴聲","三角龍哼聲","迅猛龍叫聲"]},{"episode":24,"title":"三角龍的雨傘","file":"ep24.mp3","duration_seconds":185.1,"summary":"下雨天三角龍用大傘保護大家，弟弟學會分享。","sfx":["三角龍哼聲","腕龍鳴聲","迅猛龍叫聲"]},{"episode":25,"title":"山洞裡的回聲","file":"ep25.mp3","duration_seconds":176.1,"summary":"弟弟在山洞裡聽見回聲，和恐龍朋友們一起探險。","sfx":["三角龍哼聲","腕龍鳴聲","迅猛龍叫聲"]},{"episode":26,"title":"腕龍的長脖子圍巾","file":"ep26.mp3","duration_seconds":185.8,"summary":"天冷了，弟弟幫腕龍的長脖子圍上溫暖的圍巾。","sfx":["腕龍鳴聲","三角龍哼聲","迅猛龍叫聲"]},{"episode":27,"title":"迅猛龍送快遞","file":"ep27.mp3","duration_seconds":179.2,"summary":"迅猛龍當快遞員送包裹，弟弟幫忙找地址。","sfx":["小恐龍啾啾聲","迅猛龍叫聲","腕龍鳴聲","三角龍哼聲","霸王龍溫和吼聲"]},{"episode":28,"title":"湖邊的紙船","file":"ep28.mp3","duration_seconds":188.7,"summary":"弟弟在湖邊放紙船，恐龍朋友們一起許願。","sfx":["三角龍哼聲","腕龍鳴聲","迅猛龍叫聲"]},{"episode":29,"title":"恐龍菜園大豐收","file":"ep29.mp3","duration_seconds":188.8,"summary":"恐龍菜園大豐收，弟弟和朋友們分享蔬菜。","sfx":["三角龍哼聲","腕龍鳴聲","迅猛龍叫聲","霸王龍溫和吼聲"]},{"episode":30,"title":"中秋月餅分享會","file":"ep30.mp3","duration_seconds":186.3,"summary":"中秋節弟弟和恐龍朋友們一起吃月餅賞月。","sfx":["三角龍哼聲","腕龍鳴聲","霸王龍溫和吼聲","迅猛龍叫聲"]},{"episode":31,"title":"弟弟的勇氣徽章","file":"ep31.mp3","duration_seconds":185.0,"summary":"弟弟完成勇氣挑戰，得到屬於自己的勇氣徽章。","sfx":["三角龍哼聲","腕龍鳴聲","小恐龍啾啾聲","恐龍腳步聲","迅猛龍叫聲"]},{"episode":32,"title":"霸王龍怕打雷","file":"ep32.mp3","duration_seconds":187.6,"summary":"霸王龍害怕打雷，弟弟和哥哥陪牠度過雷雨夜。","sfx":["霸王龍溫和吼聲","三角龍哼聲","迅猛龍叫聲"]},{"episode":33,"title":"森林小火車","file":"ep33.mp3","duration_seconds":187.6,"summary":"弟弟搭森林小火車，和恐龍朋友們一起旅行。","sfx":["三角龍哼聲","腕龍鳴聲","小恐龍啾啾聲","迅猛龍叫聲"]},{"episode":34,"title":"三角龍的花環","file":"ep34.mp3","duration_seconds":182.7,"summary":"弟弟為三角龍編花環，慶祝森林裡的春天。","sfx":["三角龍哼聲","腕龍鳴聲","小恐龍啾啾聲","恐龍腳步聲"]},{"episode":35,"title":"腕龍的泡泡浴","file":"ep35.mp3","duration_seconds":184.3,"summary":"腕龍洗泡泡浴，弟弟幫忙吹出好多泡泡。","sfx":["腕龍鳴聲","三角龍哼聲","迅猛龍叫聲"]},{"episode":36,"title":"迅猛龍學游泳","file":"ep36.mp3","duration_seconds":184.4,"summary":"迅猛龍學游泳，弟弟和哥哥在旁邊加油。","sfx":["迅猛龍叫聲","三角龍哼聲","腕龍鳴聲"]},{"episode":37,"title":"雪人的恐龍朋友","file":"ep37.mp3","duration_seconds":181.1,"summary":"弟弟堆雪人，恐龍朋友們一起幫雪人打扮。","sfx":["三角龍哼聲","小恐龍啾啾聲","霸王龍溫和吼聲","迅猛龍叫聲"]},{"episode":38,"title":"森林糖果屋","file":"ep38.mp3","duration_seconds":178.9,"summary":"弟弟發現森林糖果屋，和恐龍朋友們分享甜點。","sfx":["小恐龍啾啾聲","三角龍哼聲","腕龍鳴聲","迅猛龍叫聲"]},{"episode":39,"title":"恐龍畫畫比賽","file":"ep39.mp3","duration_seconds":178.6,"summary":"恐龍畫畫比賽開始，弟弟畫下最喜歡的朋友們。","sfx":["三角龍哼聲","小恐龍啾啾聲","霸王龍溫和吼聲","迅猛龍叫聲"]},{"episode":40,"title":"恐龍小醫生","file":"ep40.mp3","duration_seconds":182.4,"summary":"小恐龍不舒服，弟弟當小醫生溫柔照顧牠。","sfx":["三角龍哼聲","腕龍鳴聲","小恐龍啾啾聲","恐龍腳步聲"]},{"episode":41,"title":"秋天的落葉船","file":"ep41.mp3","duration_seconds":192.6,"summary":"秋天弟弟用落葉做小船，順著小溪去探險。","sfx":["恐龍腳步聲","腕龍鳴聲","三角龍哼聲","迅猛龍叫聲"]},{"episode":42,"title":"霸王龍的溫柔擁抱","file":"ep42.mp3","duration_seconds":192.0,"summary":"霸王龍學會溫柔擁抱，弟弟感受到大大的愛。","sfx":["霸王龍溫和吼聲","小恐龍啾啾聲","三角龍哼聲","迅猛龍叫聲"]},{"episode":43,"title":"月光郵局","file":"ep43.mp3","duration_seconds":179.4,"summary":"弟弟在月光郵局寄信，給恐龍朋友們送祝福。","sfx":["小恐龍啾啾聲","腕龍鳴聲","三角龍哼聲","迅猛龍叫聲"]},{"episode":44,"title":"三角龍守護種子","file":"ep44.mp3","duration_seconds":177.0,"summary":"三角龍守護小種子，弟弟陪牠等待發芽。","sfx":["三角龍哼聲","腕龍鳴聲","迅猛龍叫聲"]},{"episode":45,"title":"腕龍看日出","file":"ep45.mp3","duration_seconds":193.1,"summary":"弟弟爬上腕龍的背，一起看美麗的日出。","sfx":["腕龍鳴聲","三角龍哼聲","迅猛龍叫聲"]},{"episode":46,"title":"迅猛龍找寶藏","file":"ep46.mp3","duration_seconds":178.3,"summary":"迅猛龍和弟弟尋找寶藏，發現友誼最珍貴。","sfx":["迅猛龍叫聲","小恐龍啾啾聲"]},{"episode":47,"title":"恐龍冰淇淋車","file":"ep47.mp3","duration_seconds":186.8,"summary":"恐龍冰淇淋車來了，弟弟和朋友們分享清涼。","sfx":["小恐龍啾啾聲","三角龍哼聲","腕龍鳴聲","迅猛龍叫聲"]},{"episode":48,"title":"弟弟和哥哥的秘密基地","file":"ep48.mp3","duration_seconds":179.5,"summary":"弟弟和哥哥打造秘密基地，邀請恐龍朋友來玩。","sfx":["三角龍哼聲","恐龍腳步聲","迅猛龍叫聲","小恐龍啾啾聲"]},{"episode":49,"title":"冬至湯圓大會","file":"ep49.mp3","duration_seconds":180.6,"summary":"冬至弟弟和恐龍朋友們一起搓湯圓、吃湯圓。","sfx":["三角龍哼聲","霸王龍溫和吼聲","腕龍鳴聲","迅猛龍叫聲"]},{"episode":50,"title":"恐龍探險隊大團圓","file":"ep50.mp3","duration_seconds":175.5,"summary":"第五十集大團圓，所有恐龍朋友一起慶祝探險。","sfx":["三角龍哼聲","小恐龍啾啾聲","霸王龍溫和吼聲","迅猛龍叫聲"]}];
+
+var audio = document.getElementById("audio");
+var listEl = document.getElementById("list");
+var emptyEl = document.getElementById("empty");
+var countEl = document.getElementById("count");
+var searchEl = document.getElementById("search");
+var filtersEl = document.getElementById("filters");
+var nowTitle = document.getElementById("nowTitle");
+var nowSub = document.getElementById("nowSub");
+var playBtn = document.getElementById("playBtn");
+var prevBtn = document.getElementById("prevBtn");
+var nextBtn = document.getElementById("nextBtn");
+var seekEl = document.getElementById("seek");
+var curTimeEl = document.getElementById("curTime");
+var durTimeEl = document.getElementById("durTime");
+var speedBtn = document.getElementById("speedBtn");
+var downloadBtn = document.getElementById("downloadBtn");
+
+var current = -1;            // index into EPISODES, -1 = nothing loaded
+var userPaused = true;       // true only when the user explicitly paused
+var seeking = false;
+var speeds = [0.75, 1, 1.25, 1.5];
+var speedIdx = 1;
+var range = [1, 50];         // current filter range (episode numbers)
+var preloadedNext = null;    // hidden Audio used only to warm the cache
+
+function fmt(sec) {
+  if (!isFinite(sec) || sec < 0) sec = 0;
+  sec = Math.round(sec);
+  var m = Math.floor(sec / 60), s = sec % 60;
+  return m + ":" + (s < 10 ? "0" : "") + s;
+}
+function epSrc(ep) { return "audio/" + ep.file; }
+function absUrl(path) { return new URL(path, window.location.href).href; }
+
+/* ---------- episode list ---------- */
+var RANGES = [[1,50,"全部"],[1,10,"1–10"],[11,20,"11–20"],[21,30,"21–30"],[31,40,"31–40"],[41,50,"41–50"]];
+RANGES.forEach(function (r, i) {
+  var b = document.createElement("button");
+  b.type = "button";
+  b.textContent = r[2];
+  if (i === 0) b.className = "active";
+  b.addEventListener("click", function () {
+    range = [r[0], r[1]];
+    var btns = filtersEl.querySelectorAll("button");
+    for (var j = 0; j < btns.length; j++) btns[j].classList.toggle("active", j === i);
+    renderList();
+  });
+  filtersEl.appendChild(b);
+});
+
+function renderList() {
+  var q = searchEl.value.trim();
+  listEl.innerHTML = "";
+  var shown = 0;
+  EPISODES.forEach(function (ep, idx) {
+    if (ep.episode < range[0] || ep.episode > range[1]) return;
+    if (q && (ep.title + ep.summary + ep.sfx.join("")).indexOf(q) === -1) return;
+    shown++;
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "ep" + (idx === current ? " playing" : "");
+    b.setAttribute("data-idx", idx);
+    var badge = (!audio.paused && idx === current) ? "正在播放" : "已選取";
+    b.innerHTML =
+      '<span class="num">' + ep.episode + "</span>" +
+      '<span class="meta"><span class="title">第' + ep.episode + "集 " + ep.title +
+      '<span class="badge">' + badge + "</span></span>" +
+      '<span class="summary" style="display:block">' + ep.summary + "</span>" +
+      '<span class="sfx" style="display:block">音效：' + ep.sfx.join("、") + "</span></span>" +
+      '<span class="dur">' + fmt(ep.duration_seconds) + "</span>";
+    b.addEventListener("click", function () { playEpisode(idx); });
+    listEl.appendChild(b);
+  });
+  emptyEl.hidden = shown > 0;
+  countEl.textContent = "顯示 " + shown + " 集（共 50 集）";
+}
+searchEl.addEventListener("input", renderList);
+
+function refreshPlayingUI() {
+  var cards = listEl.querySelectorAll(".ep");
+  for (var i = 0; i < cards.length; i++) {
+    var idx = Number(cards[i].getAttribute("data-idx"));
+    var isCur = idx === current;
+    cards[i].classList.toggle("playing", isCur);
+    var badge = cards[i].querySelector(".badge");
+    if (badge) badge.textContent = (!audio.paused && isCur) ? "正在播放" : "已選取";
+  }
+  playBtn.textContent = audio.paused ? "▶" : "⏸";
+}
+
+/* ---------- playback ---------- */
+function playEpisode(idx) {
+  var ep = EPISODES[idx];
+  var same = idx === current && audio.getAttribute("src");
+  current = idx;
+  userPaused = false;
+  if (!same) {
+    audio.src = epSrc(ep);
+    audio.playbackRate = speeds[speedIdx];
+  }
+  nowTitle.textContent = "第" + ep.episode + "集 " + ep.title;
+  nowSub.textContent = ep.summary;
+  downloadBtn.href = epSrc(ep);
+  downloadBtn.setAttribute("download", "第" + ep.episode + "集-" + ep.title + ".mp3");
+  document.title = "第" + ep.episode + "集 " + ep.title + "｜恐龍探險隊故事平台";
+  updateMediaSession(ep);
+  var p = audio.play();
+  if (p && p.catch) p.catch(function () { /* user gesture needed; UI stays ready */ });
+  refreshPlayingUI();
+  preloadNext();
+}
+
+function preloadNext() {
+  if (current < 0) return;
+  var next = EPISODES[(current + 1) % EPISODES.length];
+  try {
+    if (!preloadedNext) { preloadedNext = new Audio(); preloadedNext.preload = "auto"; }
+    if (preloadedNext.getAttribute("data-file") !== next.file) {
+      preloadedNext.setAttribute("data-file", next.file);
+      preloadedNext.src = epSrc(next);
+    }
+  } catch (e) { /* preloading is best-effort */ }
+}
+
+playBtn.addEventListener("click", function () {
+  if (current < 0) { playEpisode(0); return; }
+  if (audio.paused) {
+    userPaused = false;
+    var p = audio.play();
+    if (p && p.catch) p.catch(function () {});
+  } else {
+    userPaused = true;
+    audio.pause();
+  }
+});
+prevBtn.addEventListener("click", function () {
+  playEpisode(current < 0 ? 0 : (current - 1 + EPISODES.length) % EPISODES.length);
+});
+nextBtn.addEventListener("click", function () {
+  playEpisode(current < 0 ? 0 : (current + 1) % EPISODES.length);
+});
+
+audio.addEventListener("ended", function () {
+  // automatic advance; episode 50 wraps back to episode 1
+  playEpisode((current + 1) % EPISODES.length);
+});
+audio.addEventListener("play", function () {
+  refreshPlayingUI();
+  if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "playing";
+  preloadNext();
+});
+audio.addEventListener("pause", function () {
+  refreshPlayingUI();
+  if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "paused";
+});
+audio.addEventListener("loadedmetadata", function () {
+  durTimeEl.textContent = fmt(audio.duration);
+  updatePositionState();
+});
+audio.addEventListener("timeupdate", function () {
+  if (!seeking && isFinite(audio.duration) && audio.duration > 0) {
+    seekEl.value = Math.round(audio.currentTime / audio.duration * 1000);
+  }
+  curTimeEl.textContent = fmt(audio.currentTime);
+  updatePositionState();
+});
+
+/* seek bar (draggable) */
+seekEl.addEventListener("input", function () {
+  seeking = true;
+  if (isFinite(audio.duration) && audio.duration > 0) {
+    curTimeEl.textContent = fmt(seekEl.value / 1000 * audio.duration);
+  }
+});
+seekEl.addEventListener("change", function () {
+  if (isFinite(audio.duration) && audio.duration > 0) {
+    audio.currentTime = seekEl.value / 1000 * audio.duration;
+  }
+  seeking = false;
+  updatePositionState();
+});
+
+/* speed */
+speedBtn.addEventListener("click", function () {
+  speedIdx = (speedIdx + 1) % speeds.length;
+  audio.playbackRate = speeds[speedIdx];
+  speedBtn.textContent = speeds[speedIdx] + "x";
+  updatePositionState();
+});
+
+/* If the OS interrupted playback (e.g. screen lock on some browsers),
+   resume from the same spot when returning to the foreground —
+   but never override an explicit user pause. We never pause on hide. */
+document.addEventListener("visibilitychange", function () {
+  if (document.visibilityState === "visible" && current >= 0 && audio.paused && !userPaused && !audio.ended) {
+    var p = audio.play();
+    if (p && p.catch) p.catch(function () {});
+  }
+});
+
+/* ---------- Media Session (lock-screen controls) ---------- */
+function updateMediaSession(ep) {
+  if (!("mediaSession" in navigator)) return;
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: "第" + ep.episode + "集 " + ep.title,
+      artist: "恐龍探險隊故事平台",
+      album: "恐龍探險隊睡前故事",
+      artwork: [
+        { src: absUrl("cover-square.jpg"), sizes: "512x512", type: "image/jpeg" },
+        { src: absUrl("cover.jpg"), sizes: "1080x1920", type: "image/jpeg" }
+      ]
+    });
+  } catch (e) { /* older browser */ }
+}
+function updatePositionState() {
+  if (!("mediaSession" in navigator) || !navigator.mediaSession.setPositionState) return;
+  if (!isFinite(audio.duration) || audio.duration <= 0) return;
+  try {
+    navigator.mediaSession.setPositionState({
+      duration: audio.duration,
+      playbackRate: audio.playbackRate || 1,
+      position: Math.min(audio.currentTime || 0, audio.duration)
+    });
+  } catch (e) { /* ignore */ }
+}
+if ("mediaSession" in navigator) {
+  var ms = navigator.mediaSession;
+  var set = function (action, handler) {
+    try { ms.setActionHandler(action, handler); } catch (e) { /* unsupported action */ }
+  };
+  set("play", function () {
+    userPaused = false;
+    if (current < 0) playEpisode(0);
+    else { var p = audio.play(); if (p && p.catch) p.catch(function () {}); }
+  });
+  set("pause", function () { userPaused = true; audio.pause(); });
+  set("stop", function () { userPaused = true; audio.pause(); });
+  set("previoustrack", function () {
+    playEpisode(current < 0 ? 0 : (current - 1 + EPISODES.length) % EPISODES.length);
+  });
+  set("nexttrack", function () {
+    playEpisode(current < 0 ? 0 : (current + 1) % EPISODES.length);
+  });
+  set("seekbackward", function (d) {
+    audio.currentTime = Math.max(0, audio.currentTime - (d.seekOffset || 10));
+    updatePositionState();
+  });
+  set("seekforward", function (d) {
+    var dur = isFinite(audio.duration) ? audio.duration : audio.currentTime + (d.seekOffset || 10);
+    audio.currentTime = Math.min(dur, audio.currentTime + (d.seekOffset || 10));
+    updatePositionState();
+  });
+  set("seekto", function (d) {
+    if (d.seekTime == null) return;
+    if (d.fastSeek && audio.fastSeek) audio.fastSeek(d.seekTime);
+    else audio.currentTime = d.seekTime;
+    updatePositionState();
+  });
+}
+
+renderList();
+</script>
+</body>
+</html>
