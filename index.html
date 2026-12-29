@@ -201,15 +201,43 @@ function fmt(sec) {
   return m + ":" + (s < 10 ? "0" : "") + s;
 }
 function epSrc(ep) { return "audio/" + ep.file + ".b64.txt?v=4"; }
-function loadEpisodeUrl(idx) {
+function fetchTextProgress(u, onBytes) {
+  return fetch(u).then(function (r) {
+    if (!r.ok) throw new Error("fetch failed " + r.status);
+    var total = Number(r.headers.get("content-length")) || 0;
+    if (!r.body || !r.body.getReader) {
+      return r.text().then(function (t) { onBytes(t.length, total || t.length); return t; });
+    }
+    var reader = r.body.getReader();
+    var decoder = new TextDecoder();
+    var chunks = [], received = 0;
+    function pump() {
+      return reader.read().then(function (res) {
+        if (res.done) { chunks.push(decoder.decode()); return chunks.join(""); }
+        received += res.value.length;
+        onBytes(received, total);
+        chunks.push(decoder.decode(res.value, { stream: true }));
+        return pump();
+      });
+    }
+    return pump();
+  });
+}
+function loadEpisodeUrl(idx, onProgress) {
   if (blobCache[idx]) return blobCache[idx];
   var ep = playEps()[idx];
   var srcs = [epSrc(ep)];
   if (ep.file.indexOf("growth") === 0) srcs.push("audio/" + ep.file + ".b64.2.txt?v=4");
-  blobCache[idx] = Promise.all(srcs.map(function (u) {
-    return fetch(u).then(function (r) {
-      if (!r.ok) throw new Error("fetch failed " + r.status);
-      return r.text();
+  var loaded = srcs.map(function () { return 0; });
+  var totals = srcs.map(function () { return 0; });
+  blobCache[idx] = Promise.all(srcs.map(function (u, i) {
+    return fetchTextProgress(u, function (got, total) {
+      loaded[i] = got; totals[i] = total;
+      if (onProgress) {
+        var g = loaded.reduce(function (a, b) { return a + b; }, 0);
+        var t = totals.reduce(function (a, b) { return a + b; }, 0);
+        if (t > 0) onProgress(Math.min(99, Math.floor(g / t * 100)));
+      }
     });
   })).then(function (parts) { return parts.join(""); }).then(function (b64) {
     b64 = b64.replace(/\s+/g, "");
@@ -296,7 +324,7 @@ function playEpisode(idx) {
   current = idx;
   userPaused = false;
   nowTitle.textContent = "第" + ep.episode + "集 " + ep.title;
-  nowSub.textContent = "載入中…";
+  nowSub.textContent = blobUrls[idx] ? ep.summary : "載入中… 0%";
   downloadBtn.removeAttribute("href");
   downloadBtn.setAttribute("download", "第" + ep.episode + "集-" + ep.title + ".mp3");
   document.title = "第" + ep.episode + "集 " + ep.title + "｜恐龍探險隊故事平台";
@@ -304,7 +332,7 @@ function playEpisode(idx) {
   updateMediaSession(ep);
   if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "playing";
   refreshPlayingUI();
-  loadEpisodeUrl(idx).then(function (url) {
+  loadEpisodeUrl(idx, function (pct) { if (token === playToken) nowSub.textContent = "載入中… " + pct + "%"; }).then(function (url) {
     if (token !== playToken) return;
     if (audio.getAttribute("src") !== url) {
       audio.src = url;
@@ -316,7 +344,6 @@ function playEpisode(idx) {
     if (p && p.catch) p.catch(function () { /* user gesture needed; UI stays ready */ });
     refreshPlayingUI();
     pruneBlobCache(idx);
-    preloadNext();
   }).catch(function () {
     if (token !== playToken) return;
     nowSub.textContent = "載入失敗，請檢查網路後再點一次這一集。";
@@ -355,7 +382,6 @@ audio.addEventListener("ended", function () {
 audio.addEventListener("play", function () {
   refreshPlayingUI();
   if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "playing";
-  preloadNext();
 });
 audio.addEventListener("pause", function () {
   refreshPlayingUI();
@@ -371,6 +397,8 @@ audio.addEventListener("timeupdate", function () {
   }
   curTimeEl.textContent = fmt(audio.currentTime);
   updatePositionState();
+  /* preload next only in last 45s, so it never competes with current load */
+  if (isFinite(audio.duration) && audio.duration - audio.currentTime < 45 && !audio.paused) preloadNext();
 });
 
 /* seek bar (draggable) */
@@ -483,22 +511,34 @@ SERIES.forEach(function (s, i) {
   tabsEl.appendChild(b);
 });
 applySeries();
-/* covers/backgrounds load after list renders, so slow networks can play first */
-(function(){
-  var sc=document.createElement("script");
-  sc.src="covers.js?v=1"; sc.async=true;
-  sc.onload=function(){
-    if(!window.DINO_COVERS) return;
-    SERIES[0].covers=window.DINO_COVERS.COVERS;
-    SERIES[1].covers=window.DINO_COVERS.BABY_COVERS;
-    SERIES[2].covers=window.DINO_COVERS.GROWTH_COVERS;
-    SERIES.forEach(function(sr,i){ sr.bg=window.DINO_COVERS.BGS[i]||""; });
-    if(window.DINO_COVERS.MAIN && current<0) coverImg.src=window.DINO_COVERS.MAIN;
-    if(current>=0 && playCovs()[current]) coverImg.src=playCovs()[current];
+/* covers/backgrounds: compressed + delayed so they never compete with audio on 4G.
+   Load when idle (12s) or 20s after playback starts, whichever first. */
+var coversLoaded = false, coversTimer = null;
+function loadCovers() {
+  if (coversLoaded) return;
+  coversLoaded = true;
+  var sc = document.createElement("script");
+  sc.src = "covers.js?v=2"; sc.async = true;
+  sc.onload = function () {
+    if (!window.DINO_COVERS) return;
+    SERIES[0].covers = window.DINO_COVERS.COVERS;
+    SERIES[1].covers = window.DINO_COVERS.BABY_COVERS;
+    SERIES[2].covers = window.DINO_COVERS.GROWTH_COVERS;
+    SERIES.forEach(function (sr, i) { sr.bg = window.DINO_COVERS.BGS[i] || ""; });
+    if (window.DINO_COVERS.MAIN && current < 0) coverImg.src = window.DINO_COVERS.MAIN;
+    if (current >= 0 && playCovs()[current]) coverImg.src = playCovs()[current];
     applySeries();
   };
   document.body.appendChild(sc);
-})();
+}
+function scheduleCovers(ms) {
+  if (coversLoaded) return;
+  if (coversTimer) clearTimeout(coversTimer);
+  coversTimer = setTimeout(loadCovers, ms);
+}
+if (window.requestIdleCallback) requestIdleCallback(function () { scheduleCovers(12000); }, { timeout: 15000 });
+else scheduleCovers(12000);
+audio.addEventListener("playing", function () { scheduleCovers(20000); });
 </script>
 </body>
 </html>
